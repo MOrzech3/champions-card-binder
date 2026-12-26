@@ -131,10 +131,11 @@ $('learn').onchange = e => {
 
 // ---------- Scheme and tabs ----------
 function setScheme(s) {
+  if (!['xmen', 'spidey', 'venom', 'magneto'].includes(s)) s = 'xmen';
   S.scheme = s; document.documentElement.dataset.scheme = s; save();
-  document.querySelectorAll('.schemes button').forEach(b => b.setAttribute('aria-checked', b.dataset.s === s));
+  $('scheme').value = s;
 }
-document.querySelectorAll('.schemes button').forEach(b => b.onclick = () => setScheme(b.dataset.s));
+$('scheme').onchange = e => setScheme(e.target.value);
 setScheme(S.scheme);
 
 function setTab(t) {

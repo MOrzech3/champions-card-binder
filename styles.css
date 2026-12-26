@@ -47,9 +47,9 @@ h2{font:400 32px/1.05 Bangers,Impact,sans-serif;letter-spacing:.02em;margin:0 0 
 h3{font-size:18px;margin:0 0 8px}
 .sum{margin:6px 0 0;font-size:17px;opacity:.92}
 .ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.schemes{display:flex;flex-wrap:wrap;gap:6px}
-.schemes button{border-color:rgba(255,255,255,.5)}
-.schemes button[aria-checked=true]{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}
+.theme{display:inline-flex;gap:8px;align-items:center;min-height:44px;padding:0 4px 0 12px;border:2px solid rgba(255,255,255,.5);border-radius:8px;font-weight:600}
+.theme select{min-height:36px;padding:4px 8px;border:0;background:rgba(255,255,255,.14);color:var(--bandInk);font-weight:600;cursor:pointer}
+.theme select option{background:var(--panel);color:var(--ink)}
 .learn{display:inline-flex;gap:8px;align-items:center;min-height:44px;padding:0 12px;border:2px solid rgba(255,255,255,.5);border-radius:8px;font-weight:600;cursor:pointer}
 .tabs{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
 .tabs button{border:0;border-radius:8px 8px 0 0;color:var(--bandInk);flex:none}

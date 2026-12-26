@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <header class="band top">
@@ -18,12 +18,14 @@
       <p id="sum" class="sum">Loading cards…</p>
     </div>
     <div class="ctl">
-      <div class="schemes" role="radiogroup" aria-label="Color scheme">
-        <button data-s="xmen" role="radio">X-Men</button>
-        <button data-s="spidey" role="radio">Spider-Man</button>
-        <button data-s="venom" role="radio">Venom</button>
-        <button data-s="magneto" role="radio">Magneto</button>
-      </div>
+      <label class="pill theme">Theme
+        <select id="scheme">
+          <option value="xmen">X-Men</option>
+          <option value="spidey">Spider-Man</option>
+          <option value="venom">Venom</option>
+          <option value="magneto">Magneto</option>
+        </select>
+      </label>
       <label class="learn"><input type="checkbox" id="learn"> Learn mode</label>
     </div>
   </div>
@@ -75,6 +77,6 @@
 
 <!-- Bump the ?v= numbers whenever a file changes, so browsers fetch the new copy. -->
 <script src="cards.js?v=2"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
