@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" data-scheme="xmen">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Champions card binder</title>
+<meta name="description" content="Track your Marvel Champions LCG collection by pack or by card, browse player and villain cards by type, and build and test decks with sample hands.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="band top">
+  <div class="wrap head">
+    <div class="brand">
+      <h1>Champions card binder</h1>
+      <p id="sum" class="sum">Loading cards…</p>
+    </div>
+    <div class="ctl">
+      <div class="schemes" role="radiogroup" aria-label="Color scheme">
+        <button data-s="xmen" role="radio">X-Men</button>
+        <button data-s="spidey" role="radio">Spider-Man</button>
+        <button data-s="venom" role="radio">Venom</button>
+        <button data-s="magneto" role="radio">Magneto</button>
+      </div>
+      <label class="learn"><input type="checkbox" id="learn"> Learn mode</label>
+    </div>
+  </div>
+  <nav class="wrap tabs" role="tablist">
+    <button data-tab="collection" role="tab">Collection</button>
+    <button data-tab="player" role="tab">Player cards</button>
+    <button data-tab="villain" role="tab">Villain cards</button>
+    <button data-tab="decks" role="tab">Decks</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section id="collection" class="view"></section>
+  <section id="player" class="view"></section>
+  <section id="villain" class="view"></section>
+  <section id="decks" class="view"></section>
+</main>
+
+<footer class="band foot">
+  <div class="wrap fgrid">
+    <p>Card data from <a href="https://marvelcdb.com">MarvelCDB</a>. Marvel Champions is a game by Fantasy Flight Games; this is an unofficial fan tool. Your checklist and decks save in this browser only.</p>
+    <div class="fbtn">
+      <button id="exp">Save backup file</button>
+      <label class="btn">Load backup file<input type="file" id="imp" accept=".json,application/json" hidden></label>
+    </div>
+  </div>
+</footer>
+
+<div id="modal" class="modal" hidden>
+  <div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mt">
+    <p class="mstep" id="ms"></p>
+    <h2 id="mt"></h2>
+    <div id="mb"></div>
+    <div class="mbtns">
+      <button id="mprev">Back</button>
+      <button id="mnext" class="pri">Next</button>
+      <button id="mclose">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="cards.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
