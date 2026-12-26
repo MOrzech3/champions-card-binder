@@ -62,6 +62,12 @@ h3{font-size:18px;margin:0 0 8px}
 .sub button{flex:none;border-color:var(--line)}
 .sub button[aria-pressed=true]{background:var(--support);color:#fff;border-color:var(--support)}
 .sub .n{opacity:.75;font-weight:400}
+.seg{display:inline-flex;align-items:center;gap:0;flex:none}
+.seg span{font-size:14px;font-weight:600;color:var(--muted);margin-right:8px}
+.seg button{border-color:var(--line);border-radius:0}
+.seg button:first-of-type{border-radius:8px 0 0 8px}
+.seg button:last-of-type{border-radius:0 8px 8px 0;margin-left:-2px}
+.seg button[aria-pressed=true]{background:var(--support);color:#fff;border-color:var(--support);position:relative}
 .muted{color:var(--muted)}
 .note{font-size:14px;color:var(--muted)}
 

@@ -56,6 +56,14 @@ try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { S = {}; }
 S = Object.assign({packs: {}, cards: {}, decks: [], scheme: 'xmen', learn: false, seen: {}, tab: 'collection'}, S);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
+// Sort order shared by every list: 'date' (release order) or 'az' (alphabetical, ignoring a leading "The").
+if (S.sort !== 'az') S.sort = 'date';
+const sortName = s => String(s || '').replace(/^the\s+/i, '');
+const byName = (a, b) => sortName(a).localeCompare(sortName(b), undefined, {sensitivity: 'base'});
+const sortToggle = () => `<div class="seg" role="group" aria-label="Sort order"><span>Sort</span>
+  <button data-sort="date" aria-pressed="${S.sort === 'date'}">Release date</button><button data-sort="az" aria-pressed="${S.sort === 'az'}">A–Z</button></div>`;
+const bindSort = (el, redraw) => el.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { S.sort = b.dataset.sort; save(); redraw(); });
+
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
 const $ = id => document.getElementById(id);
 const owned = c => (c.id in S.cards) ? S.cards[c.id] : (S.packs[c.p] ? c.q : 0);
@@ -173,9 +181,10 @@ function renderCollection() {
       <div class="fig"><b>${pOwn.toLocaleString()}</b>player cards of ${pTot.toLocaleString()}</div>
       <div class="fig"><b>${vOwn.toLocaleString()}</b>encounter cards of ${vTot.toLocaleString()}</div>
     </div>
-    <div class="bar"><input type="search" id="psearch" placeholder="Find a product" aria-label="Find a product" value="${esc(S.pq || '')}"></div>
+    <div class="bar"><input type="search" id="psearch" placeholder="Find a product" aria-label="Find a product" value="${esc(S.pq || '')}">${sortToggle()}</div>
     ${kinds.map(k => {
       const list = PACKS.filter(p => p.kind === k && (!S.pq || p.name.toLowerCase().includes(S.pq.toLowerCase())));
+      if (S.sort === 'az') list.sort((a, b) => byName(a.name, b.name));
       if (!list.length) return '';
       const n = list.filter(p => S.packs[p.code]).length;
       return `<div class="kind"><h2>${label[k]}</h2><span class="muted">${n} of ${list.length} owned</span></div>
@@ -196,6 +205,7 @@ function renderCollection() {
     save(); render();
     if (cb.checked) tip('pack', 'Pack added', `<p>Every card in <b>${esc(packBy[code].name)}</b> is now checked off. See them in <b>Player cards</b> and <b>Villain cards</b>.</p>`);
   });
+  bindSort(el, renderCollection);
   const ps = $('psearch');
   ps.oninput = () => { S.pq = ps.value; const pos = ps.selectionStart; renderCollection(); const n = $('psearch'); n.focus(); n.setSelectionRange(pos, pos); };
 }
@@ -229,8 +239,15 @@ function renderList(which) {
   const filtered = base.filter(pass);
   const counts = tabs.map(([, fn]) => filtered.filter(fn).length);
   const items = filtered.filter(tabs[f.sub][1]);
-  const sets = [...new Set(VILLAIN.map(c => c.s).filter(Boolean))].sort();
+  if (S.sort === 'az') {
+    // Villain cards stay grouped by encounter set: sets A–Z, then cards A–Z within each set.
+    items.sort(which === 'villain'
+      ? (a, b) => byName(a.s, b.s) || byName(a.n, b.n)
+      : (a, b) => byName(a.n, b.n) || (packIx[a.p] ?? 999) - (packIx[b.p] ?? 999));
+  }
+  const sets = [...new Set(VILLAIN.map(c => c.s).filter(Boolean))].sort(byName);
   const packsIn = PACKS.filter(p => pool.some(c => c.p === p.code));
+  if (S.sort === 'az') packsIn.sort((a, b) => byName(a.name, b.name));
 
   let body = '';
   const shown = items.slice(0, f.lim);
@@ -251,12 +268,14 @@ function renderList(which) {
         : `<select id="${which}-set" aria-label="Encounter set"><option value="">All encounter sets</option>${sets.map(s => `<option ${f.set === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>`}
       <select id="${which}-pack" aria-label="Product"><option value="">All products</option>${packsIn.map(p => `<option value="${esc(p.code)}" ${f.pack === p.code ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
       <select id="${which}-own" aria-label="Owned filter"><option value="">Owned and missing</option><option value="own" ${f.own === 'own' ? 'selected' : ''}>Only owned</option><option value="miss" ${f.own === 'miss' ? 'selected' : ''}>Only missing</option></select>
+      ${sortToggle()}
     </div>
     <div class="sub">${tabs.map(([n], i) => `<button data-sub="${i}" aria-pressed="${i === f.sub}">${n} <span class="n">${counts[i]}</span></button>`).join('')}</div>
     <p class="note">${items.length} cards · ${items.filter(c => owned(c) > 0).length} owned</p>
     <div class="list">${body}</div>
     ${items.length > f.lim ? `<button class="more" id="${which}-more">Show ${Math.min(120, items.length - f.lim)} more of ${items.length - f.lim} left</button>` : ''}`;
 
+  bindSort(el, () => { f.lim = 120; renderList(which); });
   const qi = $(`${which}-q`);
   qi.oninput = () => { f.q = qi.value; f.lim = 120; const pos = qi.selectionStart; renderList(which); const n = $(`${which}-q`); n.focus(); n.setSelectionRange(pos, pos); };
   for (const k of ['asp', 'set', 'pack', 'own']) { const s = $(`${which}-${k}`); if (s) s.onchange = () => { f[k] = s.value; f.lim = 120; renderList(which); }; }
