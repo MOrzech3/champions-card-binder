@@ -68,6 +68,8 @@ h3{font-size:18px;margin:0 0 8px}
 .seg button:first-of-type{border-radius:8px 0 0 8px}
 .seg button:last-of-type{border-radius:0 8px 8px 0;margin-left:-2px}
 .seg button[aria-pressed=true]{background:var(--support);color:#fff;border-color:var(--support);position:relative}
+/* Magneto's support colour is silver, too light under white text: selected buttons use purple instead. */
+[data-scheme=magneto] .seg button[aria-pressed=true],[data-scheme=magneto] .sub button[aria-pressed=true],[data-scheme=magneto] .decks button[aria-pressed=true]{background:var(--accent);border-color:var(--accent)}
 .muted{color:var(--muted)}
 .note{font-size:14px;color:var(--muted)}
 
