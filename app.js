@@ -132,7 +132,7 @@ setScheme(S.scheme);
 function setTab(t) {
   S.tab = t; save();
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
-  document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== t);
+  document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + t);
   if (location.hash.slice(1) !== t) history.replaceState(null, '', '#' + t);
   render();
   if (S.learn && !S.seen[t]) { S.seen[t] = 1; save(); showLesson(LESSONS[t]); }
@@ -159,7 +159,7 @@ function packStats(code) {
   return [o, t];
 }
 function renderCollection() {
-  const el = $('collection');
+  const el = $('v-collection');
   const kinds = ['Core Set', 'Expansion', 'Hero pack', 'Scenario pack'];
   const label = {'Core Set': 'Core Set', 'Expansion': 'Big-box expansions', 'Hero pack': 'Hero packs', 'Scenario pack': 'Scenario packs'};
   let pOwn = 0, pTot = 0, vOwn = 0, vTot = 0;
@@ -218,7 +218,7 @@ function cardRow(c) {
 }
 
 function renderList(which) {
-  const el = $(which), f = F[which];
+  const el = $('v-' + which), f = F[which];
   const pool = which === 'player' ? PLAYER : VILLAIN, tabs = which === 'player' ? PLAYER_TABS : VILLAIN_TABS;
   const base = pool.filter(c => (!f.pack || c.p === f.pack));
   const q = f.q.trim().toLowerCase();
@@ -309,7 +309,7 @@ function deckList(d, hero) {
 }
 
 function renderDecks() {
-  const el = $('decks');
+  const el = $('v-decks');
   if (!S.decks.length) {
     el.innerHTML = `<div class="card" style="text-align:center"><h2>No decks yet</h2><p class="muted">Build a deck from your collection, then deal test hands with it.</p><button class="pri" id="nd">New deck</button></div>`;
     $('nd').onclick = newDeck; return;
