@@ -213,15 +213,54 @@ function renderCollection() {
 // ---------- Card lists ----------
 const F = {player: {sub: 0, q: '', asp: '', pack: '', own: '', lim: 120}, villain: {sub: 0, q: '', set: '', pack: '', own: '', lim: 120}};
 
+// ---------- Card images (linked from MarvelCDB, not stored in this repo) ----------
+const IMG = 'https://marvelcdb.com';
+const imgUrl = (code, im) => im ? IMG + (im === 1 ? `/bundles/cards/${code}.png` : im) : null;
+const thumb = c => {
+  const u = imgUrl(c.id, c.im);
+  return `<button class="th" data-view="${esc(c.id)}" aria-label="View ${esc(c.n)} card">${u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async">` : '<span>No image yet</span>'}</button>`;
+};
+// A thumbnail that fails to load shows the same placeholder as a card with no image.
+addEventListener('error', e => {
+  const t = e.target;
+  if (t.tagName !== 'IMG') return;
+  if (t.classList.contains('hi')) { t.remove(); return; }
+  if (t.closest('.th')) { const s = document.createElement('span'); s.textContent = 'No image yet'; t.replaceWith(s); }
+  else if (t.closest('#lbimgs')) { const s = document.createElement('p'); s.className = 'noimg'; s.textContent = 'Image not available.'; t.replaceWith(s); }
+}, true);
+
+function openViewer(id) {
+  const c = cardBy[id]; if (!c) return;
+  $('lbt').textContent = c.n + (c.b ? ' / ' + c.b : '');
+  const faces = [[imgUrl(c.id, c.im), c.n]];
+  if (c.bim) faces.push([imgUrl(c.bc, c.bim), c.b || 'Back']);
+  const box = $('lbimgs'); box.textContent = '';
+  for (const [u, label] of faces) {
+    if (u) { const i = document.createElement('img'); i.src = u; i.alt = label; box.append(i); }
+    else { const p = document.createElement('p'); p.className = 'noimg'; p.textContent = 'MarvelCDB has no image of this card yet.'; box.append(p); }
+  }
+  const meta = $('lbmeta'); meta.textContent = `${TYPE[c.t] || c.t} · ${packBy[c.p]?.name || c.p} · `;
+  const a = document.createElement('a'); a.href = `https://marvelcdb.com/card/${c.id}`; a.textContent = 'Open on MarvelCDB'; meta.append(a);
+  lastFocus = document.activeElement;
+  $('lb').hidden = false; $('lbclose').focus();
+}
+let lastFocus = null;
+const closeViewer = () => { $('lb').hidden = true; lastFocus?.focus?.(); };
+$('lbclose').onclick = closeViewer;
+$('lb').onclick = e => { if (e.target.id === 'lb') closeViewer(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lb').hidden) closeViewer(); });
+document.addEventListener('click', e => { const v = e.target.closest('[data-view]'); if (v) openViewer(v.dataset.view); });
+
 function cardRow(c) {
   const o = owned(c);
   const asp = c.f || 'basic';
   const name = esc(c.n) + (c.b ? ` <small>/ ${esc(c.b)}</small>` : c.sub ? ` <small>${esc(c.sub)}</small>` : '');
   const stats = [c.atk != null && `ATK ${c.atk}`, c.thw != null && `THW ${c.thw}`, c.def != null && `DEF ${c.def}`, c.hp != null && `HP ${c.hp}`].filter(Boolean).join(' · ');
   const res = c.r ? Object.entries(c.r).map(([k, v]) => `${v} ${k}`).join(', ') : '';
-  return `<div class="row">
+  return `<div class="row cr">
     <input type="checkbox" data-card="${esc(c.id)}" ${o > 0 ? 'checked' : ''} aria-label="Own ${esc(c.n)}">
-    <span class="nm">${name}${c.u ? ' <small>(unique)</small>' : ''}</span>
+    ${thumb(c)}
+    <span class="nm"><button class="nmb" data-view="${esc(c.id)}">${name}</button>${c.u ? ' <small>(unique)</small>' : ''}</span>
     <span class="meta"><span class="chip a-${esc(asp)}">${esc(ASPECT[asp] || asp)}</span><span>${esc(TYPE[c.t] || c.t)}</span>${c.tr ? `<span>${esc(c.tr)}</span>` : ''}${stats ? `<span>${stats}</span>` : ''}${res ? `<span>Resource: ${esc(res)}</span>` : ''}<span>${esc(packBy[c.p]?.name || c.p)} ×${c.q}</span></span>
     <span class="right">${c.c != null ? `<span class="cost" title="Cost">${esc(c.c)}</span>` : ''}<a href="https://marvelcdb.com/card/${esc(c.id)}" aria-label="${esc(c.n)} on MarvelCDB" class="note">MarvelCDB</a></span>
   </div>`;
@@ -377,14 +416,14 @@ function renderDecks() {
           <div class="bar"><input type="search" id="dsearch" placeholder="Search ${esc(ASPECT[d.aspect])} and Basic cards" aria-label="Search cards to add" value="${esc(d.sq || '')}"></div>
           <div class="list dl" style="max-height:440px;overflow:auto">${eligible.length ? eligible.map(c => {
             const have = d.cards[c.id] || 0, lim = Math.min(limitOf(c), d.onlyOwned ? ownedCopies(c.id) : 9);
-            return `<div class="row"><span class="cost">${c.c ?? '–'}</span><span class="nm">${esc(c.n)}${c.u ? ' <small>(unique)</small>' : ''}</span><span class="meta"><span class="chip a-${esc(c.f)}">${esc(ASPECT[c.f])}</span>${esc(TYPE[c.t])}${d.onlyOwned ? ` · own ${ownedCopies(c.id)}` : ''}</span><span class="right"><button data-add="${esc(c.id)}" ${have >= lim ? 'disabled' : ''} aria-label="Add ${esc(c.n)}">Add</button></span></div>`;
+            return `<div class="row cr"><span class="cost">${c.c ?? '–'}</span>${thumb(c)}<span class="nm"><button class="nmb" data-view="${esc(c.id)}">${esc(c.n)}</button>${c.u ? ' <small>(unique)</small>' : ''}</span><span class="meta"><span class="chip a-${esc(c.f)}">${esc(ASPECT[c.f])}</span>${esc(TYPE[c.t])}${d.onlyOwned ? ` · own ${ownedCopies(c.id)}` : ''}</span><span class="right"><button data-add="${esc(c.id)}" ${have >= lim ? 'disabled' : ''} aria-label="Add ${esc(c.n)}">Add</button></span></div>`;
           }).join('') : '<div class="empty">No cards to add. Mark packs as owned, or turn off “Only cards I own”.</div>'}</div>
         </div>
       </div>
       <div>
         <div class="card">
           <h3>${esc(d.name)} · ${n + kitOf(hero).reduce((a, c) => a + c.q, 0)} cards (${kitOf(hero).reduce((a, c) => a + c.q, 0)} hero + ${n} chosen)</h3>
-          <div class="list dl">${all.length ? all.map(([c, cnt, kit]) => `<div class="row"><span class="cost">${c.c ?? '–'}</span><span class="nm">${esc(c.n)}</span><span class="meta"><span class="chip a-${esc(c.f)}">${esc(ASPECT[c.f])}</span>${esc(TYPE[c.t])}</span><span class="right">${kit ? `<span class="note">×${cnt}</span>` : `<span class="qty"><button data-dec="${esc(c.id)}" aria-label="One fewer ${esc(c.n)}">−</button><b>${cnt}</b><button data-inc="${esc(c.id)}" aria-label="One more ${esc(c.n)}" ${cnt >= Math.min(limitOf(c), d.onlyOwned ? ownedCopies(c.id) : 9) ? 'disabled' : ''}>+</button></span>`}</span></div>`).join('') : '<div class="empty">Empty deck</div>'}</div>
+          <div class="list dl">${all.length ? all.map(([c, cnt, kit]) => `<div class="row cr"><span class="cost">${c.c ?? '–'}</span>${thumb(c)}<span class="nm"><button class="nmb" data-view="${esc(c.id)}">${esc(c.n)}</button></span><span class="meta"><span class="chip a-${esc(c.f)}">${esc(ASPECT[c.f])}</span>${esc(TYPE[c.t])}</span><span class="right">${kit ? `<span class="note">×${cnt}</span>` : `<span class="qty"><button data-dec="${esc(c.id)}" aria-label="One fewer ${esc(c.n)}">−</button><b>${cnt}</b><button data-inc="${esc(c.id)}" aria-label="One more ${esc(c.n)}" ${cnt >= Math.min(limitOf(c), d.onlyOwned ? ownedCopies(c.id) : 9) ? 'disabled' : ''}>+</button></span>`}</span></div>`).join('') : '<div class="empty">Empty deck</div>'}</div>
         </div>
         <div class="card">
           <h3>Cost curve</h3><div class="bars">${bars(curve.map((v, i) => [i === 5 ? '5+' : String(i), v]))}</div>
@@ -441,7 +480,7 @@ function testerHTML(hero) {
   return `<h3>Turn ${T.turn} · ${T.form === 'alter' ? 'alter-ego' : 'hero'} form (hand size ${handSize(hero)})</h3>
     <div class="zones"><span>Deck <b>${T.deck.length}</b></span><span>Hand <b>${T.hand.length}</b></span><span>Table <b>${T.table.length}</b></span><span>Discard <b>${T.discard.length}</b></span><span>Resource icons in hand <b>${res}</b></span></div>
     ${T.note ? `<p class="note">${esc(T.note)}</p>` : ''}
-    <div class="hand">${T.hand.map((id, i) => { const c = cardBy[id]; return `<button class="hc${T.sel.has(i) ? ' sel' : ''}" data-h="${i}" aria-pressed="${T.sel.has(i)}"><span class="cost">${c.c ?? '–'}</span><b>${esc(c.n)}</b><span class="ty">${esc(TYPE[c.t])}</span><span class="rs">${c.r ? esc(Object.entries(c.r).map(([k, v]) => `${v} ${k}`).join(', ')) : 'No resource'}</span></button>`; }).join('') || '<p class="muted">Your hand is empty.</p>'}</div>
+    <div class="hand">${T.hand.map((id, i) => { const c = cardBy[id]; return `<button class="hc${T.sel.has(i) ? ' sel' : ''}" data-h="${i}" aria-pressed="${T.sel.has(i)}">${c.im ? `<img class="hi" src="${esc(imgUrl(c.id, c.im))}" alt="">` : ''}<span class="cost">${c.c ?? '–'}</span><b>${esc(c.n)}</b><span class="ty">${esc(TYPE[c.t])}</span><span class="rs">${c.r ? esc(Object.entries(c.r).map(([k, v]) => `${v} ${k}`).join(', ')) : 'No resource'}</span></button>`; }).join('') || '<p class="muted">Your hand is empty.</p>'}</div>
     <div class="bar">
       ${T.turn === 1 && !T.mulled ? `<button id="tmull" ${sel ? '' : 'disabled'}>Mulligan ${sel || ''} selected</button>` : ''}
       <button id="tplay" ${sel ? '' : 'disabled'}>Play selected to table</button>

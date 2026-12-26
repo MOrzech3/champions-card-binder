@@ -16,6 +16,6 @@ Open `index.html` in a browser, or use the GitHub Pages link for this repository
 
 ## Data
 
-Card names, types, costs and pack contents come from the public [MarvelCDB](https://marvelcdb.com) card list, trimmed to what the app needs (no rules text or images). Each card links to its MarvelCDB page.
+Card names, types, costs and pack contents come from the public [MarvelCDB](https://marvelcdb.com) card list, trimmed to what the app needs (no rules text). Card pictures are loaded straight from MarvelCDB and are not stored in this repository; click a card's name or picture to enlarge it. Each card links to its MarvelCDB page.
 
 Marvel Champions is a trademark of Fantasy Flight Games and Marvel. This project is not affiliated with either.
