@@ -93,9 +93,9 @@ const LESSONS = {
     ['Encounter sets', '<p>A scenario uses the villain\'s own set, a standard set, and one or more modular sets you swap in. Pick a set from the list to see only its cards.</p>'],
   ],
   decks: [
-    ['Build a deck', '<p>Choose a hero. Their hero cards (the ones from their pack) join the deck automatically and don\'t count toward the deck size.</p>'],
+    ['Build a deck', '<p>Choose a hero. Their hero cards (the ones from their pack) join the deck automatically and count toward the deck size, so most heroes start with about 15 cards already in.</p>'],
     ['Pick an aspect', '<p>Choose one aspect. You can then add cards from that aspect plus any Basic cards.</p>'],
-    ['Deck rules the app checks', '<ul><li>40 to 50 cards, not counting the hero\'s own cards.</li><li>Up to 3 copies of a card, and 1 of a unique card, unless the card sets another limit.</li><li>With <b>Only cards I own</b> on, no more copies than you have.</li></ul><p>Problems show in red until they are fixed.</p>'],
+    ['Deck rules the app checks', '<ul><li>40 to 50 cards, including the hero\'s own cards.</li><li>Up to 3 copies of a card, and 1 of a unique card, unless the card sets another limit.</li><li>With <b>Only cards I own</b> on, no more copies than you have.</li></ul><p>Problems show in red until they are fixed.</p>'],
     ['Test your draws', '<p>Below the deck list, <b>Draw opening hand</b> shuffles and deals a hand at your hero\'s hand size.</p><p>Tap cards to select them, then mulligan to redraw them, play them to the table or discard them. <b>Next turn</b> draws back up to your hand size, switching between hero and alter-ego sizes.</p>'],
     ['What to look for', '<p>Count the resource icons in your opening hands: you pay for cards by discarding others or using resource cards, so hands full of expensive cards stall.</p><p>The cost curve and type bars help you spot a deck that is too top-heavy or short on allies.</p>'],
   ],
@@ -306,10 +306,12 @@ function newDeck() {
 
 function validate(d, hero) {
   const out = [];
-  const n = Object.values(d.cards).reduce((a, b) => a + b, 0);
+  // The hero's own cards count toward the 40–50 deck size.
+  const kitN = kitOf(hero).reduce((a, c) => a + c.q, 0);
+  const n = kitN + Object.values(d.cards).reduce((a, b) => a + b, 0);
   if (!hero) out.push(['bad', 'Choose a hero.']);
-  if (n < 40) out.push(['bad', `Add ${40 - n} more cards (40 minimum, not counting hero cards).`]);
-  if (n > 50) out.push(['bad', `Remove ${n - 50} cards (50 maximum).`]);
+  if (n < 40) out.push(['bad', `Add ${40 - n} more cards (40 minimum; you have ${n}, including ${kitN} hero cards).`]);
+  if (n > 50) out.push(['bad', `Remove ${n - 50} cards (50 maximum; you have ${n}, including ${kitN} hero cards).`]);
   for (const [k, q] of Object.entries(d.cards)) {
     const c = cardBy[k]; if (!c) continue;
     if (q > limitOf(c)) out.push(['bad', `${c.n}: at most ${limitOf(c)} ${limitOf(c) === 1 ? 'copy' : 'copies'}.`]);
@@ -317,7 +319,7 @@ function validate(d, hero) {
     if (d.onlyOwned && q > ownedCopies(k)) out.push(['bad', `${c.n}: you own ${ownedCopies(k)}.`]);
   }
   if (hero && d.onlyOwned && owned(hero) === 0) out.push(['bad', `You haven't marked ${hero.n} as owned.`]);
-  if (!out.length) out.push(['ok', `Legal deck: ${n} cards plus ${hero.n}'s hero cards.`]);
+  if (!out.length) out.push(['ok', `Legal deck: ${n} cards, including ${kitN} of ${hero.n}'s hero cards.`]);
   return out;
 }
 
@@ -381,7 +383,7 @@ function renderDecks() {
       </div>
       <div>
         <div class="card">
-          <h3>${esc(d.name)} · ${n} cards + ${kitOf(hero).reduce((a, c) => a + c.q, 0)} hero cards</h3>
+          <h3>${esc(d.name)} · ${n + kitOf(hero).reduce((a, c) => a + c.q, 0)} cards (${kitOf(hero).reduce((a, c) => a + c.q, 0)} hero + ${n} chosen)</h3>
           <div class="list dl">${all.length ? all.map(([c, cnt, kit]) => `<div class="row"><span class="cost">${c.c ?? '–'}</span><span class="nm">${esc(c.n)}</span><span class="meta"><span class="chip a-${esc(c.f)}">${esc(ASPECT[c.f])}</span>${esc(TYPE[c.t])}</span><span class="right">${kit ? `<span class="note">×${cnt}</span>` : `<span class="qty"><button data-dec="${esc(c.id)}" aria-label="One fewer ${esc(c.n)}">−</button><b>${cnt}</b><button data-inc="${esc(c.id)}" aria-label="One more ${esc(c.n)}" ${cnt >= Math.min(limitOf(c), d.onlyOwned ? ownedCopies(c.id) : 9) ? 'disabled' : ''}>+</button></span>`}</span></div>`).join('') : '<div class="empty">Empty deck</div>'}</div>
         </div>
         <div class="card">
