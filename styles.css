@@ -87,6 +87,16 @@ h3{font-size:18px;margin:0 0 8px}
 .pack .meter i{display:block;height:100%;background:var(--support)}
 [data-scheme=venom] .pack .meter i{background:var(--ink)}
 .pack small{grid-column:2;color:var(--muted);font-size:13px}
+.pack .pn{cursor:pointer}
+.pack .pcopies{grid-column:2;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600}
+.row.none{opacity:.7}
+.row .have{min-width:44px;height:44px;display:grid;place-items:center;border-radius:8px;background:var(--support);color:#fff;font:400 24px/1 Bangers,Impact,sans-serif}
+.row.none .have{background:var(--line);color:var(--muted)}
+[data-scheme=venom] .row .have{background:var(--ink);color:var(--bg)}
+.adj{color:var(--ink);font-weight:600}
+.lnk{min-height:0;padding:0 2px;border:0;text-decoration:underline;font-weight:600;color:var(--support)}
+[data-scheme=venom] .lnk{color:var(--ink)}
+.qty b{min-width:28px;text-align:center}
 
 /* Card lists */
 .list{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}

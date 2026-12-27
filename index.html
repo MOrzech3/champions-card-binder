@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" data-scheme="xmen">
 <head>
 <meta charset="utf-8">
@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 <header class="band top">
@@ -30,7 +30,8 @@
     </div>
   </div>
   <nav class="wrap tabs" role="tablist">
-    <button data-tab="collection" role="tab">Collection</button>
+    <button data-tab="collection" role="tab">Products</button>
+    <button data-tab="mine" role="tab">My cards</button>
     <button data-tab="player" role="tab">Player cards</button>
     <button data-tab="villain" role="tab">Villain cards</button>
     <button data-tab="decks" role="tab">Decks</button>
@@ -39,6 +40,7 @@
 
 <main class="wrap">
   <section id="v-collection" class="view"></section>
+  <section id="v-mine" class="view"></section>
   <section id="v-player" class="view"></section>
   <section id="v-villain" class="view"></section>
   <section id="v-decks" class="view"></section>
@@ -77,6 +79,6 @@
 
 <!-- Bump the ?v= numbers whenever a file changes, so browsers fetch the new copy. -->
 <script src="cards.js?v=2"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

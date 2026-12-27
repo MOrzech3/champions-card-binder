@@ -53,8 +53,22 @@ const kitOf = hero => hero ? CARDS.filter(c => c.sc === hero.sc && c.st === 'her
 const KEY = 'mc-binder.v1';
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { S = {}; }
-S = Object.assign({packs: {}, cards: {}, decks: [], scheme: 'xmen', learn: false, seen: {}, tab: 'collection'}, S);
+S = Object.assign({packs: {}, decks: [], scheme: 'xmen', learn: false, seen: {}, tab: 'collection'}, S);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+// Ownership = copies of each product owned (S.packs: code -> count; older saves used true for 1)
+// plus per-card adjustments (S.adj: card id -> extra or missing copies). Adjustments are relative,
+// so adding a pack later still raises the count of every card in it.
+const packN = code => { const v = S.packs[code]; return v === true ? 1 : Math.max(0, Math.floor(+v || 0)); };
+const baseOf = c => packN(c.p) * c.q;
+function toAdj(packs, cards) {
+  // Older saves stored a fixed count per card in "cards"; turn each into a difference from the packs.
+  const adj = {}, pn = code => { const v = packs[code]; return v === true ? 1 : Math.max(0, +v || 0); };
+  for (const [id, n] of Object.entries(cards || {})) { const c = cardBy[id]; if (!c) continue; const d = (+n || 0) - pn(c.p) * c.q; if (d) adj[id] = d; }
+  return adj;
+}
+if (!S.adj) { S.adj = toAdj(S.packs, S.cards); delete S.cards; save(); }
+const MAXQ = 99;
 
 // Sort order shared by every list: 'date' (release order) or 'az' (alphabetical, ignoring a leading "The").
 if (S.sort !== 'az') S.sort = 'date';
@@ -66,8 +80,23 @@ const bindSort = (el, redraw) => el.querySelectorAll('[data-sort]').forEach(b =>
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
 const $ = id => document.getElementById(id);
-const owned = c => (c.id in S.cards) ? S.cards[c.id] : (S.packs[c.p] ? c.q : 0);
+const owned = c => Math.max(0, baseOf(c) + (S.adj[c.id] || 0));
 const ownedCopies = key => (printings[key] || []).reduce((n, c) => n + owned(c), 0);
+// Set one printing's count; stores only the difference from what the packs give.
+function setOwned(c, n) {
+  n = Math.max(0, Math.min(MAXQ, n));
+  const d = n - baseOf(c);
+  if (d) S.adj[c.id] = d; else delete S.adj[c.id];
+}
+// Change a card's total across all its printings by one copy.
+function stepCard(key, delta) {
+  const list = printings[key] || [];
+  if (delta > 0) { if (ownedCopies(key) < MAXQ) setOwned(cardBy[key], owned(cardBy[key]) + 1); return; }
+  const c = [...list].reverse().find(x => owned(x) > 0);
+  if (c) setOwned(c, owned(c) - 1);
+}
+const adjOf = key => (printings[key] || []).reduce((n, c) => n + (owned(c) - baseOf(c)), 0);
+const resetCard = key => { for (const c of printings[key] || []) delete S.adj[c.id]; };
 
 function toast(msg) {
   const t = document.createElement('div');
@@ -80,8 +109,13 @@ const LESSONS = {
   collection: [
     ['Welcome to your binder', '<p>This app keeps a checklist of every Marvel Champions card. Learn mode shows short guides like this one the first time you open each tab. Turn it off at the top any time.</p>'],
     ['Check off what you bought', '<p>Each tile here is a product: the Core Set, hero packs, big-box expansions and scenario packs.</p><p>Tick a tile and every card in that product is marked as owned, at the number of copies the product contains. For example, ticking <b>Angel</b> marks Angel, his alter-ego and every card from his pack.</p>'],
-    ['Watch the bars fill', '<p>The bar under each product shows how many of its cards you own. The figures at the top total your whole collection.</p><p>Untick a product to clear its cards again.</p>'],
-    ['Fine-tune single cards', '<p>Lost a card or picked some up in a trade? Open <b>Player cards</b> or <b>Villain cards</b> and tick or untick single cards. Those choices override the product tick.</p>'],
+    ['Watch the bars fill', '<p>The bar under each product shows how many of its cards you own. The figures at the top total your whole collection.</p><p>Own a product twice, like two Core Sets? Use the <b>Copies</b> buttons on its tile. Untick a product to remove its cards again.</p>'],
+    ['Fine-tune single cards', '<p>Lost a card or picked some up in a trade? Open <b>My cards</b> and use − and + on that card. Your edits are kept as extra or missing copies, so buying another product still adds its cards on top.</p>'],
+  ],
+  mine: [
+    ['Your cards, one row each', '<p>This tab lists every card you own and how many copies you have, adding up all the products you ticked. A card printed in more than one product, like a basic card that also comes in a hero pack, appears once with its total.</p>'],
+    ['Edit any count', '<p>Use − and + to change a count. Edits show as <b>+1 edited</b> or <b>−1 edited</b>, and <b>Undo edit</b> puts the card back to what your products give.</p><p>Edits are extra or missing copies, so when you tick a new product its cards are still added on top.</p>'],
+    ['Find cards', '<p>Switch between player and encounter cards, pick a type, or search. Choose <b>All cards</b> to add a card you picked up loose, or <b>Cards I edited</b> to review your changes.</p>'],
   ],
   player: [
     ['Player cards', '<p>These are the cards that go into your deck. The buttons along the top sort them by type: heroes, allies, events, upgrades, supports, resources and the rest.</p>'],
@@ -139,7 +173,7 @@ $('scheme').onchange = e => setScheme(e.target.value);
 setScheme(S.scheme);
 
 function setTab(t) {
-  S.tab = t; save();
+  S.tab = t; save(); M.keep = null;
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + t);
   if (location.hash.slice(1) !== t) history.replaceState(null, '', '#' + t);
@@ -151,13 +185,13 @@ addEventListener('hashchange', () => { const h = location.hash.slice(1); if (LES
 
 function render() {
   renderSummary();
-  ({collection: renderCollection, player: renderPlayer, villain: renderVillain, decks: renderDecks})[S.tab]();
+  ({collection: renderCollection, mine: renderMine, player: renderPlayer, villain: renderVillain, decks: renderDecks})[S.tab]();
 }
 
 function renderSummary() {
   let own = 0, tot = 0;
   for (const c of CARDS) { tot += c.q; own += Math.min(owned(c), c.q); }
-  const pk = PACKS.filter(p => S.packs[p.code]).length;
+  const pk = PACKS.filter(p => packN(p.code)).length;
   $('sum').textContent = `${own.toLocaleString()} of ${tot.toLocaleString()} cards owned · ${pk} of ${PACKS.length} products`;
 }
 
@@ -187,25 +221,35 @@ function renderCollection() {
       const list = PACKS.filter(p => p.kind === k && (!S.pq || p.name.toLowerCase().includes(S.pq.toLowerCase())));
       if (S.sort === 'az') list.sort((a, b) => byName(a.name, b.name));
       if (!list.length) return '';
-      const n = list.filter(p => S.packs[p.code]).length;
+      const n = list.filter(p => packN(p.code)).length;
       return `<div class="kind"><h2>${label[k]}</h2><span class="muted">${n} of ${list.length} owned</span></div>
       <div class="packs">${list.map(p => {
-        const [o, t] = packStats(p.code);
-        return `<label class="pack${S.packs[p.code] ? ' own' : ''}">
-          <input type="checkbox" data-pack="${esc(p.code)}" ${S.packs[p.code] ? 'checked' : ''}>
-          <span class="pn">${esc(p.name)}</span>
+        const [o, t] = packStats(p.code), pc = packN(p.code);
+        return `<div class="pack${pc ? ' own' : ''}">
+          <input type="checkbox" id="pk-${esc(p.code)}" data-pack="${esc(p.code)}" ${pc ? 'checked' : ''}>
+          <label class="pn" for="pk-${esc(p.code)}">${esc(p.name)}</label>
           <span class="meter"><i style="width:${t ? Math.round(o / t * 100) : 0}%"></i></span>
           <small>${o} of ${t} cards${p.date ? ' · ' + esc(p.date.slice(0, 4)) : ''}</small>
-        </label>`;
+          ${pc ? `<span class="pcopies"><span>Copies</span><span class="qty"><button data-pdec="${esc(p.code)}" aria-label="One fewer copy of ${esc(p.name)}">−</button><b>${pc}</b><button data-pinc="${esc(p.code)}" aria-label="One more copy of ${esc(p.name)}" ${pc >= 9 ? 'disabled' : ''}>+</button></span></span>` : ''}
+        </div>`;
       }).join('')}</div>`;
     }).join('')}`;
+  const setPack = (code, n) => {
+    if (n > 0) S.packs[code] = n;
+    else {
+      delete S.packs[code];
+      // Without the pack, "missing copy" edits on its cards no longer mean anything.
+      for (const c of byPack[code] || []) if ((S.adj[c.id] || 0) < 0) delete S.adj[c.id];
+    }
+    save(); render();
+  };
   el.querySelectorAll('[data-pack]').forEach(cb => cb.onchange = () => {
     const code = cb.dataset.pack;
-    if (cb.checked) S.packs[code] = true; else delete S.packs[code];
-    for (const c of byPack[code] || []) delete S.cards[c.id];
-    save(); render();
-    if (cb.checked) tip('pack', 'Pack added', `<p>Every card in <b>${esc(packBy[code].name)}</b> is now checked off. See them in <b>Player cards</b> and <b>Villain cards</b>.</p>`);
+    setPack(code, cb.checked ? 1 : 0);
+    if (cb.checked) tip('pack', 'Pack added', `<p>Every card in <b>${esc(packBy[code].name)}</b> is now added to your collection. See your counts in <b>My cards</b>.</p><p>Own two of this product? Use the <b>Copies</b> buttons on the tile.</p>`);
   });
+  el.querySelectorAll('[data-pinc]').forEach(b => b.onclick = () => setPack(b.dataset.pinc, Math.min(9, packN(b.dataset.pinc) + 1)));
+  el.querySelectorAll('[data-pdec]').forEach(b => b.onclick = () => setPack(b.dataset.pdec, packN(b.dataset.pdec) - 1));
   bindSort(el, renderCollection);
   const ps = $('psearch');
   ps.oninput = () => { S.pq = ps.value; const pos = ps.selectionStart; renderCollection(); const n = $('psearch'); n.focus(); n.setSelectionRange(pos, pos); };
@@ -323,14 +367,83 @@ function renderList(which) {
   const more = $(`${which}-more`); if (more) more.onclick = () => { f.lim += 120; renderList(which); };
   el.querySelectorAll('[data-card]').forEach(cb => cb.onchange = () => {
     const c = cardBy[cb.dataset.card];
-    const want = cb.checked ? c.q : 0, fromPack = S.packs[c.p] ? c.q : 0;
-    if (want === fromPack) delete S.cards[c.id]; else S.cards[c.id] = want;
+    setOwned(c, cb.checked ? Math.max(c.q, baseOf(c)) : 0);
     save(); renderSummary();
     if (f.own) renderList(which);
   });
 }
 const renderPlayer = () => renderList('player');
 const renderVillain = () => renderList('villain');
+
+// ---------- My cards: one row per card (reprints merged) with an editable count ----------
+const M = {side: 'player', sub: 0, q: '', show: 'own', lim: 120};
+const UNIQUE = Object.keys(printings).map(k => cardBy[k]);
+function renderMine() {
+  const el = $('v-mine');
+  const tabs = M.side === 'player' ? PLAYER_TABS : VILLAIN_TABS;
+  const pool = UNIQUE.filter(c => isPlayer(c) === (M.side === 'player'));
+  const q = M.q.trim().toLowerCase();
+  const filtered = pool.filter(c => (!q || (c.n + ' ' + (c.b || '') + ' ' + (c.sub || '') + ' ' + (c.tr || '') + ' ' + (c.s || '')).toLowerCase().includes(q))
+    && (M.keep ? M.keep.has(c.id) : M.show === 'all' || (M.show === 'own' ? ownedCopies(c.id) > 0 : M.show === 'edit' ? adjOf(c.id) !== 0 : ownedCopies(c.id) === 0)));
+  const counts = tabs.map(([, fn]) => filtered.filter(fn).length);
+  const items = filtered.filter(tabs[M.sub][1]);
+  if (S.sort === 'az') items.sort((a, b) => byName(a.n, b.n));
+  let uniq = 0, copies = 0, edits = 0;
+  for (const c of UNIQUE) { const n = ownedCopies(c.id); if (n) uniq++; copies += n; if (adjOf(c.id)) edits++; }
+
+  const row = c => {
+    const key = c.id, n = ownedCopies(key), d = adjOf(key);
+    const from = (printings[key] || []).filter(x => packN(x.p)).map(x => `${packBy[x.p]?.name || x.p}${packN(x.p) > 1 ? ' ×' + packN(x.p) : ''}`);
+    const asp = c.f || 'basic';
+    return `<div class="row cr${n ? '' : ' none'}">
+      <span class="have" aria-hidden="true">${n}</span>
+      ${thumb(c)}
+      <span class="nm"><button class="nmb" data-view="${esc(c.id)}">${esc(c.n)}${c.b ? ` <small>/ ${esc(c.b)}</small>` : c.sub ? ` <small>${esc(c.sub)}</small>` : ''}</button></span>
+      <span class="meta"><span class="chip a-${esc(asp)}">${esc(ASPECT[asp] || asp)}</span><span>${esc(TYPE[c.t] || c.t)}</span>${c.s && !isPlayer(c) ? `<span>${esc(c.s)}</span>` : ''}<span>${from.length ? 'From ' + esc(from.join(', ')) : 'Not in your products'}</span>${d ? `<span class="adj">${d > 0 ? '+' : ''}${d} edited <button class="lnk" data-reset="${esc(key)}">Undo edit</button></span>` : ''}</span>
+      <span class="right"><span class="qty"><button data-mdec="${esc(key)}" aria-label="One fewer ${esc(c.n)}" ${n ? '' : 'disabled'}>−</button><b aria-label="${n} owned">${n}</b><button data-minc="${esc(key)}" aria-label="One more ${esc(c.n)}" ${n >= MAXQ ? 'disabled' : ''}>+</button></span></span>
+    </div>`;
+  };
+
+  el.innerHTML = `
+    <div class="figs">
+      <div class="fig"><b>${uniq.toLocaleString()}</b>different cards owned</div>
+      <div class="fig"><b>${copies.toLocaleString()}</b>copies in total</div>
+      <div class="fig"><b>${edits.toLocaleString()}</b>cards edited by hand</div>
+    </div>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Card side"><button data-side="player" aria-pressed="${M.side === 'player'}">Player cards</button><button data-side="villain" aria-pressed="${M.side === 'villain'}">Encounter cards</button></div>
+      <input type="search" id="mine-q" placeholder="Search names, traits, sets" aria-label="Search my cards" value="${esc(M.q)}">
+      <select id="mine-show" aria-label="Which cards to show">
+        <option value="own" ${M.show === 'own' ? 'selected' : ''}>Cards I own</option>
+        <option value="all" ${M.show === 'all' ? 'selected' : ''}>All cards</option>
+        <option value="miss" ${M.show === 'miss' ? 'selected' : ''}>Cards I'm missing</option>
+        <option value="edit" ${M.show === 'edit' ? 'selected' : ''}>Cards I edited</option>
+      </select>
+      ${sortToggle()}
+    </div>
+    <div class="sub">${tabs.map(([n], i) => `<button data-msub="${i}" aria-pressed="${i === M.sub}">${n} <span class="n">${counts[i]}</span></button>`).join('')}</div>
+    <p class="note">${items.length} cards · ${items.reduce((a, c) => a + ownedCopies(c.id), 0)} copies. Counts come from your products; use − and + to fix a card you lost, traded or picked up loose.</p>
+    <div class="list">${items.length ? items.slice(0, M.lim).map(row).join('') : `<div class="empty">${M.show === 'own' && !uniq ? 'No cards yet. Tick the products you own on the <b>Products</b> tab, or choose “All cards” above and add cards one at a time.' : 'No cards match these filters.'}</div>`}</div>
+    ${items.length > M.lim ? `<button class="more" id="mine-more">Show ${Math.min(120, items.length - M.lim)} more of ${items.length - M.lim} left</button>` : ''}`;
+
+  bindSort(el, () => { M.lim = 120; renderMine(); });
+  el.querySelectorAll('[data-side]').forEach(b => b.onclick = () => { M.side = b.dataset.side; M.sub = 0; M.lim = 120; M.keep = null; renderMine(); });
+  el.querySelectorAll('[data-msub]').forEach(b => b.onclick = () => { M.sub = +b.dataset.msub; M.lim = 120; M.keep = null; renderMine(); });
+  const qi = $('mine-q');
+  qi.oninput = () => { M.q = qi.value; M.lim = 120; M.keep = null; const pos = qi.selectionStart; renderMine(); const n = $('mine-q'); n.focus(); n.setSelectionRange(pos, pos); };
+  $('mine-show').onchange = e => { M.show = e.target.value; M.lim = 120; M.keep = null; renderMine(); };
+  const more = $('mine-more'); if (more) more.onclick = () => { M.lim += 120; renderMine(); };
+  // While editing, keep the same rows on screen (a card dropping to 0 stays put until the filters change),
+  // and put focus back on the button that was pressed.
+  const edit = (key, fn, sel) => {
+    if (!M.keep) M.keep = new Set(filtered.map(c => c.id));
+    fn(); save(); renderSummary(); renderMine();
+    (el.querySelector(`[${sel}="${CSS.escape(key)}"]:not(:disabled)`) || el.querySelector(`[data-minc="${CSS.escape(key)}"]`))?.focus();
+  };
+  el.querySelectorAll('[data-minc]').forEach(b => b.onclick = () => edit(b.dataset.minc, () => stepCard(b.dataset.minc, 1), 'data-minc'));
+  el.querySelectorAll('[data-mdec]').forEach(b => b.onclick = () => edit(b.dataset.mdec, () => stepCard(b.dataset.mdec, -1), 'data-mdec'));
+  el.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => edit(b.dataset.reset, () => resetCard(b.dataset.reset), 'data-minc'));
+}
 
 // ---------- Decks ----------
 let cur = S.decks[0]?.id || null;
@@ -514,7 +627,7 @@ function bindTester(d, hero) {
 
 // ---------- Backup ----------
 $('exp').onclick = () => {
-  const blob = new Blob([JSON.stringify({app: 'mc-binder', v: 1, packs: S.packs, cards: S.cards, decks: S.decks}, null, 1)], {type: 'application/json'});
+  const blob = new Blob([JSON.stringify({app: 'mc-binder', v: 2, packs: S.packs, adj: S.adj, decks: S.decks}, null, 1)], {type: 'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'champions-binder-backup.json';
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
@@ -523,7 +636,7 @@ $('imp').onchange = async e => {
   try {
     const j = JSON.parse(await f.text());
     if (j.app !== 'mc-binder') throw 0;
-    S.packs = j.packs || {}; S.cards = j.cards || {}; S.decks = j.decks || []; cur = S.decks[0]?.id || null; T = null;
+    S.packs = j.packs || {}; S.adj = j.adj || toAdj(S.packs, j.cards); S.decks = j.decks || []; M.keep = null; cur = S.decks[0]?.id || null; T = null;
     save(); render(); toast('Backup loaded');
   } catch { toast('That file is not a binder backup'); }
   e.target.value = '';

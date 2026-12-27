@@ -2,7 +2,8 @@
 
 An unofficial collection tracker and deck builder for the Marvel Champions card game.
 
-- **Collection**: tick the products you own (Core Set, hero packs, expansions, scenario packs) and every card inside them is checked off.
+- **Products**: tick the products you own (Core Set, hero packs, expansions, scenario packs) and every card inside them is added to your collection. Own a product twice? Set its number of copies.
+- **My cards**: every card you own, one row each, with how many copies you have. Fix any count with − and +; edits are kept as extra or missing copies, so adding another product still adds its cards on top.
 - **Player cards / Villain cards**: browse by type (heroes, allies, events, upgrades, supports, resources; villains, schemes, minions, treacheries and more), search, filter by aspect, encounter set or product, and tick single cards.
 - **Decks**: build decks from the cards you own with live rule checks (40–50 cards, aspect, copy limits), see the cost curve and resource icons, and deal test hands with mulligan and turn-by-turn draws.
 - **Learn mode**: pop-up guides that walk you through each part of the app and the basics of deck building.
