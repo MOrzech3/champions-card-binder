@@ -129,7 +129,7 @@ const LESSONS = {
   decks: [
     ['Build a deck', '<p>Choose a hero. Their hero cards (the ones from their pack) join the deck automatically and count toward the deck size, so most heroes start with about 15 cards already in.</p>'],
     ['Pick an aspect', '<p>Choose one aspect. You can then add cards from that aspect plus any Basic cards.</p>'],
-    ['Deck rules the app checks', '<ul><li>40 to 50 cards, including the hero\'s own cards.</li><li>Up to 3 copies of a card, and 1 of a unique card, unless the card sets another limit.</li><li>With <b>Only cards I own</b> on, no more copies than you have.</li></ul><p>Problems show in red until they are fixed.</p>'],
+    ['Deck rules the app checks', '<ul><li>40 to 50 cards, including the hero\'s own cards.</li><li>Up to 3 copies of a card, and 1 of a unique card, unless the card sets another limit.</li><li>With <b>Only cards I own</b> on, no more copies than you have.</li></ul><p>Problems show in red until they are fixed.</p><p>A card that is already in another of your decks is tagged <b>Also in</b> with that deck\'s name. If your decks together need more copies than you own, a yellow note tells you which ones.</p>'],
     ['Test your draws', '<p>Below the deck list, <b>Draw opening hand</b> shuffles and deals a hand at your hero\'s hand size.</p><p>Tap cards to select them, then mulligan to redraw them, play them to the table or discard them. <b>Next turn</b> draws back up to your hand size, switching between hero and alter-ego sizes.</p>'],
     ['What to look for', '<p>Count the resource icons in your opening hands: you pay for cards by discarding others or using resource cards, so hands full of expensive cards stall.</p><p>The cost curve and type bars help you spot a deck that is too top-heavy or short on allies.</p>'],
   ],
@@ -296,7 +296,7 @@ $('lb').onclick = e => { if (e.target.id === 'lb') closeViewer(); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lb').hidden) closeViewer(); });
 document.addEventListener('click', e => { const v = e.target.closest('[data-view]'); if (v) openViewer(v.dataset.view); });
 
-function cardRow(c) {
+function cardRow(c, use = {}) {
   const o = owned(c);
   const asp = c.f || 'basic';
   const name = esc(c.n) + (c.b ? ` <small>/ ${esc(c.b)}</small>` : c.sub ? ` <small>${esc(c.sub)}</small>` : '');
@@ -306,7 +306,7 @@ function cardRow(c) {
     <input type="checkbox" data-card="${esc(c.id)}" ${o > 0 ? 'checked' : ''} aria-label="Own ${esc(c.n)}">
     ${thumb(c)}
     <span class="nm"><button class="nmb" data-view="${esc(c.id)}">${name}</button>${c.u ? ' <small>(unique)</small>' : ''}</span>
-    <span class="meta"><span class="chip a-${esc(asp)}">${esc(ASPECT[asp] || asp)}</span><span>${esc(TYPE[c.t] || c.t)}</span>${c.tr ? `<span>${esc(c.tr)}</span>` : ''}${stats ? `<span>${stats}</span>` : ''}${res ? `<span>Resource: ${esc(res)}</span>` : ''}<span>${esc(packBy[c.p]?.name || c.p)} ×${c.q}</span></span>
+    <span class="meta"><span class="chip a-${esc(asp)}">${esc(ASPECT[asp] || asp)}</span><span>${esc(TYPE[c.t] || c.t)}</span>${c.tr ? `<span>${esc(c.tr)}</span>` : ''}${stats ? `<span>${stats}</span>` : ''}${res ? `<span>Resource: ${esc(res)}</span>` : ''}<span>${esc(packBy[c.p]?.name || c.p)} ×${c.q}</span>${inDecks(use, keyOf(c))}</span>
     <span class="right">${c.c != null ? `<span class="cost" title="Cost">${esc(c.c)}</span>` : ''}<a href="https://marvelcdb.com/card/${esc(c.id)}" aria-label="${esc(c.n)} on MarvelCDB" class="note">MarvelCDB</a></span>
   </div>`;
 }
@@ -334,7 +334,7 @@ function renderList(which) {
   if (S.sort === 'az') packsIn.sort((a, b) => byName(a.name, b.name));
 
   let body = '';
-  const shown = items.slice(0, f.lim);
+  const shown = items.slice(0, f.lim), use = which === 'player' ? deckUse() : {};
   if (!items.length) body = '<div class="empty">No cards match these filters.</div>';
   else if (which === 'villain') {
     let last = null;
@@ -342,7 +342,7 @@ function renderList(which) {
       if (c.s !== last) { last = c.s; const all = items.filter(x => x.s === c.s); body += `<div class="grp"><span>${esc(c.s || 'No set')}</span><span class="muted">${all.filter(x => owned(x) > 0).length} of ${all.length} owned</span></div>`; }
       body += cardRow(c);
     }
-  } else body = shown.map(cardRow).join('');
+  } else body = shown.map(c => cardRow(c, use)).join('');
 
   el.innerHTML = `
     <div class="bar">
@@ -388,6 +388,7 @@ function renderMine() {
   const counts = tabs.map(([, fn]) => filtered.filter(fn).length);
   const items = filtered.filter(tabs[M.sub][1]);
   if (S.sort === 'az') items.sort((a, b) => byName(a.n, b.n));
+  const use = deckUse();
   let uniq = 0, copies = 0, edits = 0;
   for (const c of UNIQUE) { const n = ownedCopies(c.id); if (n) uniq++; copies += n; if (adjOf(c.id)) edits++; }
 
@@ -399,7 +400,7 @@ function renderMine() {
       <span class="have" aria-hidden="true">${n}</span>
       ${thumb(c)}
       <span class="nm"><button class="nmb" data-view="${esc(c.id)}">${esc(c.n)}${c.b ? ` <small>/ ${esc(c.b)}</small>` : c.sub ? ` <small>${esc(c.sub)}</small>` : ''}</button></span>
-      <span class="meta"><span class="chip a-${esc(asp)}">${esc(ASPECT[asp] || asp)}</span><span>${esc(TYPE[c.t] || c.t)}</span>${c.s && !isPlayer(c) ? `<span>${esc(c.s)}</span>` : ''}<span>${from.length ? 'From ' + esc(from.join(', ')) : 'Not in your products'}</span>${d ? `<span class="adj">${d > 0 ? '+' : ''}${d} edited <button class="lnk" data-reset="${esc(key)}">Undo edit</button></span>` : ''}</span>
+      <span class="meta"><span class="chip a-${esc(asp)}">${esc(ASPECT[asp] || asp)}</span><span>${esc(TYPE[c.t] || c.t)}</span>${c.s && !isPlayer(c) ? `<span>${esc(c.s)}</span>` : ''}<span>${from.length ? 'From ' + esc(from.join(', ')) : 'Not in your products'}</span>${inDecks(use, key)}${d ?`<span class="adj">${d > 0 ? '+' : ''}${d} edited <button class="lnk" data-reset="${esc(key)}">Undo edit</button></span>` : ''}</span>
       <span class="right"><span class="qty"><button data-mdec="${esc(key)}" aria-label="One fewer ${esc(c.n)}" ${n ? '' : 'disabled'}>−</button><b aria-label="${n} owned">${n}</b><button data-minc="${esc(key)}" aria-label="One more ${esc(c.n)}" ${n >= MAXQ ? 'disabled' : ''}>+</button></span></span>
     </div>`;
   };
@@ -451,6 +452,25 @@ let T = null; // tester state
 const deckOf = () => S.decks.find(d => d.id === cur);
 const limitOf = c => c.dl ?? (c.u ? 1 : 3);
 
+// Which decks use each card (by its original printing), counting the hero card and hero's own cards.
+function deckUse() {
+  const m = {};
+  const add = (k, d, n) => { const l = (m[k] ||= []); const e = l.find(x => x.d === d); if (e) e.n += n; else l.push({d, n}); };
+  for (const d of S.decks) {
+    const hero = cardBy[d.hero];
+    if (hero) add(keyOf(hero), d, 1);
+    for (const c of kitOf(hero)) add(keyOf(c), d, c.q);
+    for (const [k, n] of Object.entries(d.cards)) if (n > 0) add(k, d, n);
+  }
+  return m;
+}
+const useList = list => list.map(({d, n}) => `${d.name} ×${n}`).join(', ');
+// "In Thor deck ×2" note; leave out the deck being edited when one is given.
+function inDecks(use, key, except) {
+  const l = (use[key] || []).filter(x => x.d !== except);
+  return l.length ? `<span class="inuse">${except ? 'Also in' : 'In'} ${esc(useList(l))}</span>` : '';
+}
+
 function newDeck() {
   const h = HEROES.find(x => owned(x) > 0) || HEROES.find(x => x.sc === 'spider_man') || HEROES[0];
   const d = {id: 'd' + Date.now().toString(36), name: `${h ? h.n : 'New'} deck`, hero: h?.id || '', aspect: 'justice', onlyOwned: true, cards: {}};
@@ -473,6 +493,18 @@ function validate(d, hero) {
   }
   if (hero && d.onlyOwned && owned(hero) === 0) out.push(['bad', `You haven't marked ${hero.n} as owned.`]);
   if (!out.length) out.push(['ok', `Legal deck: ${n} cards, including ${kitN} of ${hero.n}'s hero cards.`]);
+  // Cards shared with other decks: a reminder, not a rule. Building several decks from one collection is fine.
+  const use = deckUse();
+  for (const k of Object.keys(d.cards)) {
+    const c = cardBy[k], l = use[k] || [], total = l.reduce((a, x) => a + x.n, 0), have = ownedCopies(k);
+    if (c && l.length > 1 && total > have) out.push(['warn', `${c.n}: you own ${have}, and your decks use ${total} (${useList(l)}). Move cards between decks when you switch.`]);
+  }
+  if (hero) {
+    const others = (use[keyOf(hero)] || []).filter(x => x.d !== d);
+    const kit = kitOf(hero);
+    const sets = kit.length ? Math.min(...kit.map(c => Math.floor(ownedCopies(keyOf(c)) / c.q))) : 0;
+    if (others.length && others.length + 1 > sets) out.push(['warn', `${hero.n}'s hero cards are also in ${others.map(x => x.d.name).join(', ')}. You own enough of them for ${sets} ${sets === 1 ? 'deck' : 'decks'}.`]);
+  }
   return out;
 }
 
@@ -490,7 +522,7 @@ function renderDecks() {
   }
   if (!deckOf()) cur = S.decks[0].id;
   const d = deckOf(), hero = cardBy[d.hero];
-  const all = deckList(d, hero);
+  const all = deckList(d, hero), use = deckUse();
   const n = Object.values(d.cards).reduce((a, b) => a + b, 0);
   const q = (d.sq || '').toLowerCase();
   const eligible = [];
@@ -530,14 +562,14 @@ function renderDecks() {
           <div class="bar"><input type="search" id="dsearch" placeholder="Search ${esc(ASPECT[d.aspect])} and Basic cards" aria-label="Search cards to add" value="${esc(d.sq || '')}"></div>
           <div class="list dl" style="max-height:440px;overflow:auto">${eligible.length ? eligible.map(c => {
             const have = d.cards[c.id] || 0, lim = Math.min(limitOf(c), d.onlyOwned ? ownedCopies(c.id) : 9);
-            return `<div class="row cr"><span class="cost">${c.c ?? '–'}</span>${thumb(c)}<span class="nm"><button class="nmb" data-view="${esc(c.id)}">${esc(c.n)}</button>${c.u ? ' <small>(unique)</small>' : ''}</span><span class="meta"><span class="chip a-${esc(c.f)}">${esc(ASPECT[c.f])}</span>${esc(TYPE[c.t])}${d.onlyOwned ? ` · own ${ownedCopies(c.id)}` : ''}</span><span class="right"><button data-add="${esc(c.id)}" ${have >= lim ? 'disabled' : ''} aria-label="Add ${esc(c.n)}">Add</button></span></div>`;
+            return `<div class="row cr"><span class="cost">${c.c ?? '–'}</span>${thumb(c)}<span class="nm"><button class="nmb" data-view="${esc(c.id)}">${esc(c.n)}</button>${c.u ? ' <small>(unique)</small>' : ''}</span><span class="meta"><span class="chip a-${esc(c.f)}">${esc(ASPECT[c.f])}</span>${esc(TYPE[c.t])}${d.onlyOwned ? ` · own ${ownedCopies(c.id)}` : ''}${inDecks(use, c.id, d)}</span><span class="right"><button data-add="${esc(c.id)}" ${have >= lim ? 'disabled' : ''} aria-label="Add ${esc(c.n)}">Add</button></span></div>`;
           }).join('') : '<div class="empty">No cards to add. Mark packs as owned, or turn off “Only cards I own”.</div>'}</div>
         </div>
       </div>
       <div>
         <div class="card">
           <h3>${esc(d.name)} · ${n + kitOf(hero).reduce((a, c) => a + c.q, 0)} cards (${kitOf(hero).reduce((a, c) => a + c.q, 0)} hero + ${n} chosen)</h3>
-          <div class="list dl">${all.length ? all.map(([c, cnt, kit]) => `<div class="row cr"><span class="cost">${c.c ?? '–'}</span>${thumb(c)}<span class="nm"><button class="nmb" data-view="${esc(c.id)}">${esc(c.n)}</button></span><span class="meta"><span class="chip a-${esc(c.f)}">${esc(ASPECT[c.f])}</span>${esc(TYPE[c.t])}</span><span class="right">${kit ? `<span class="note">×${cnt}</span>` : `<span class="qty"><button data-dec="${esc(c.id)}" aria-label="One fewer ${esc(c.n)}">−</button><b>${cnt}</b><button data-inc="${esc(c.id)}" aria-label="One more ${esc(c.n)}" ${cnt >= Math.min(limitOf(c), d.onlyOwned ? ownedCopies(c.id) : 9) ? 'disabled' : ''}>+</button></span>`}</span></div>`).join('') : '<div class="empty">Empty deck</div>'}</div>
+          <div class="list dl">${all.length ? all.map(([c, cnt, kit]) => `<div class="row cr"><span class="cost">${c.c ?? '–'}</span>${thumb(c)}<span class="nm"><button class="nmb" data-view="${esc(c.id)}">${esc(c.n)}</button></span><span class="meta"><span class="chip a-${esc(c.f)}">${esc(ASPECT[c.f])}</span>${esc(TYPE[c.t])}${inDecks(use, keyOf(c), d)}</span><span class="right">${kit ? `<span class="note">×${cnt}</span>` : `<span class="qty"><button data-dec="${esc(c.id)}" aria-label="One fewer ${esc(c.n)}">−</button><b>${cnt}</b><button data-inc="${esc(c.id)}" aria-label="One more ${esc(c.n)}" ${cnt >= Math.min(limitOf(c), d.onlyOwned ? ownedCopies(c.id) : 9) ? 'disabled' : ''}>+</button></span>`}</span></div>`).join('') : '<div class="empty">Empty deck</div>'}</div>
         </div>
         <div class="card">
           <h3>Cost curve</h3><div class="bars">${bars(curve.map((v, i) => [i === 5 ? '5+' : String(i), v]))}</div>
