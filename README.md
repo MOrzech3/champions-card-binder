@@ -8,6 +8,7 @@ An unofficial collection tracker and deck builder for the Marvel Champions card 
 - **Decks**: build decks from the cards you own with live rule checks (40–50 cards, aspect, copy limits), see the cost curve and resource icons, and deal test hands with mulligan and turn-by-turn draws.
 - **Learn mode**: pop-up guides that walk you through each part of the app and the basics of deck building.
 - **Color schemes**: X-Men, Spider-Man, Venom and Magneto.
+- **New releases**: the app checks MarvelCDB for new products (at most every 12 hours, or with **Check for new cards** in the footer) and adds their cards automatically. Products found this way are saved in your browser; `updates.js` does this.
 
 Your checklist and decks are saved in your browser. Use **Save backup file** in the footer to keep a copy or move it to another device.
 

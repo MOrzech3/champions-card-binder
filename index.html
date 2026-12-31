@@ -48,8 +48,9 @@
 
 <footer class="band foot">
   <div class="wrap fgrid">
-    <p>Card data from <a href="https://marvelcdb.com">MarvelCDB</a>. Marvel Champions is a game by Fantasy Flight Games; this is an unofficial fan tool. Your checklist and decks save in this browser only.</p>
+    <p>Card data from <a href="https://marvelcdb.com">MarvelCDB</a>. Marvel Champions is a game by Fantasy Flight Games; this is an unofficial fan tool. Your checklist and decks save in this browser only. New products are added automatically once MarvelCDB lists them.</p>
     <div class="fbtn">
+      <button id="upd">Check for new cards</button>
       <button id="exp">Save backup file</button>
       <label class="btn">Load backup file<input type="file" id="imp" accept=".json,application/json" hidden></label>
     </div>
@@ -79,6 +80,7 @@
 
 <!-- Bump the ?v= numbers whenever a file changes, so browsers fetch the new copy. -->
 <script src="cards.js?v=2"></script>
+<script src="updates.js?v=1"></script>
 <script src="app.js?v=8"></script>
 </body>
 </html>
